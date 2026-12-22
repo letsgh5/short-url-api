@@ -12,7 +12,7 @@ uv run uvicorn main:app --reload
 ## Frontend (Vite)
 
 Prosty interfejs w `frontend/` (TypeScript, bez frameworka): skracanie linków, kopiowanie, ostatnie linki
-(zapisywane w `localStorage`) i statystyki kliknięć. Dev serwer przekazuje `/links` i `/r` do API
+(zapisywane w `localStorage`), usuwanie linków i statystyki kliknięć. Dev serwer przekazuje `/links` i `/r` do API
 (domyślnie `http://127.0.0.1:8000`, zmienisz to przez `API_PROXY_TARGET`), więc CORS nie jest potrzebny.
 
 ```bash

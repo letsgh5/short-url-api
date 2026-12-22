@@ -1,6 +1,13 @@
 import "./style.css";
-import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
-import { type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
+import { ApiError, absoluteShortUrl, createLink, deleteLink, getStats } from "./api";
+import {
+  type StoredLink,
+  addToHistory,
+  loadHistory,
+  removeFromHistory,
+  saveHistory,
+  updateClicks,
+} from "./storage";
 
 function $<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
@@ -14,6 +21,7 @@ const createButton = $<HTMLButtonElement>("create-button");
 const createError = $("create-error");
 const createResult = $("create-result");
 const historyList = $("history");
+const historyError = $("history-error");
 const historyEmpty = $("history-empty");
 const refreshAll = $<HTMLButtonElement>("refresh-all");
 const statsForm = $<HTMLFormElement>("stats-form");
@@ -72,6 +80,37 @@ function copyButton(shortUrl: string): HTMLButtonElement {
   return button;
 }
 
+async function removeLink(item: StoredLink, button: HTMLButtonElement): Promise<void> {
+  if (!window.confirm(`Usunąć link ${item.code}? Przestanie działać dla wszystkich.`)) return;
+  clear(historyError);
+  button.disabled = true;
+  try {
+    await deleteLink(item.code);
+  } catch (err) {
+    // 404: linku i tak nie ma już w bazie, więc wystarczy usunąć go z historii
+    if (!(err instanceof ApiError && err.status === 404)) {
+      showError(historyError, messageOf(err));
+      button.disabled = false;
+      return;
+    }
+  }
+  history = removeFromHistory(history, item.code);
+  persist();
+  if (createResult.dataset.code === item.code) clear(createResult);
+}
+
+function deleteButton(item: StoredLink): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary small danger";
+  button.textContent = "Usuń";
+  button.setAttribute("aria-label", `Usuń link ${item.code}`);
+  button.addEventListener("click", () => {
+    void removeLink(item, button);
+  });
+  return button;
+}
+
 function renderHistory(): void {
   historyList.replaceChildren(
     ...history.map((item) => {
@@ -89,7 +128,7 @@ function renderHistory(): void {
       clicks.className = "clicks";
       clicks.textContent = `${item.clicks} ${item.clicks === 1 ? "klik" : "kliki"}`;
 
-      li.append(main, clicks, copyButton(item.shortUrl));
+      li.append(main, clicks, copyButton(item.shortUrl), deleteButton(item));
       return li;
     }),
   );
@@ -125,6 +164,7 @@ createForm.addEventListener("submit", async (event) => {
     persist();
 
     createResult.replaceChildren(shortLink(link.short_url), copyButton(link.short_url));
+    createResult.dataset.code = link.code;
     createResult.hidden = false;
     urlInput.value = "";
   } catch (err) {
@@ -138,10 +178,11 @@ refreshAll.addEventListener("click", async () => {
   refreshAll.disabled = true;
   // allSettled: link, którego już nie ma w bazie (404), nie psuje odświeżania pozostałych
   const results = await Promise.allSettled(history.map((item) => getStats(item.code)));
-  history = history.map((item, i): StoredLink => {
-    const res = results[i];
-    return res.status === "fulfilled" ? { ...item, clicks: res.value.clicks } : item;
-  });
+  const clicks = new Map<string, number>();
+  for (const res of results) {
+    if (res.status === "fulfilled") clicks.set(res.value.code, res.value.clicks);
+  }
+  history = updateClicks(history, clicks);
   persist();
 });
 

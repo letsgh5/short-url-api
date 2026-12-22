@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
-import { MAX_ITEMS, type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
+import { ApiError, absoluteShortUrl, createLink, deleteLink, getStats } from "./api";
+import {
+  MAX_ITEMS,
+  type StoredLink,
+  addToHistory,
+  loadHistory,
+  removeFromHistory,
+  saveHistory,
+  updateClicks,
+} from "./storage";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -100,6 +108,26 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/links/a%2Fb/stats");
   });
 
+  it("deleteLink wysyła DELETE i obsługuje 204 bez treści", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deleteLink("a/b")).resolves.toBeUndefined();
+
+    const [path, init] = fetchMock.mock.calls[0];
+    expect(path).toBe("/links/a%2Fb");
+    expect(init.method).toBe("DELETE");
+  });
+
+  it("deleteLink zgłasza 404 dla nieznanego kodu", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse({ detail: "Nie ma takiego kodu" }, 404)),
+    );
+
+    await expect(deleteLink("zzzz")).rejects.toMatchObject({ status: 404 });
+  });
+
   it("absoluteShortUrl dokleja origin", () => {
     expect(absoluteShortUrl("/r/ab12", "http://localhost:5173")).toBe("http://localhost:5173/r/ab12");
   });
@@ -124,6 +152,16 @@ describe("storage", () => {
     const items = addToHistory([link("aaaa"), link("bbbb")], link("bbbb"));
 
     expect(items.map((i) => i.code)).toEqual(["bbbb", "aaaa"]);
+  });
+
+  it("removeFromHistory usuwa tylko wskazany kod", () => {
+    expect(removeFromHistory([link("aaaa"), link("bbbb")], "aaaa")).toEqual([link("bbbb")]);
+  });
+
+  it("updateClicks dopasowuje po kodzie i zostawia wpisy bez nowych danych", () => {
+    const items = updateClicks([link("bbbb"), link("cccc")], new Map([["aaaa", 5], ["bbbb", 2]]));
+
+    expect(items.map((i) => i.clicks)).toEqual([2, 0]);
   });
 
   it("addToHistory ogranicza długość historii", () => {

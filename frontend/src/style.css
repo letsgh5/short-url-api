@@ -110,6 +110,11 @@ button.small {
   font-size: 0.85rem;
 }
 
+button.danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
