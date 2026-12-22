@@ -48,7 +48,7 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
   `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
 - Endpointy: `POST /links` (201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
   `GET /links/{code}/stats`, `DELETE /links/{code}` (204 albo 404), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
-  Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); z `duration_ms=` korzysta dashboard Grafany.
+  Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); dashboard Grafany liczy żądania z logów dostępu uvicorna, nie z `duration_ms=`.
 - Tabela `links(code PK, url, clicks, created_at)` powstaje w `lifespan` przez `init_db`. Brak migracji. Zmiana schematu
   wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
 - Testy w `tests/`: `conftest.py` (fixtures `db_path` i `client` na tymczasowej bazie), `test_main.py`, `test_config.py`.
@@ -57,7 +57,7 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
   `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
   `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
-  Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
+  Hooki i `check.py` nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`; w CI robi to job `frontend`).
 
 ## Automatyzacja w `.claude/`
 
@@ -67,6 +67,6 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
   całego polecenia, więc daje fałszywe alarmy, gdy takie słowa są w treści heredoca. `py-check.sh` (PostToolUse) robi
   `ruff format` + `ruff check` po edycji `.py` (wymaga `jq` i `uv`).
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
-- CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
+- CI: `.github/workflows/ci.yaml` uruchamia `check.py` oraz testy i build frontendu przy PR-ach i pushach do `main`.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
   i z `.claude/agents/api-reviewer.md`.
